@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { CONTENTS, canonicalContent } from "../js/data/contents.js";
 import { AMEDAS_STATIONS, AMEDAS_STATION_META } from "../js/data/amedas-stations.js";
 import { extrema, tempTone } from "../js/contents/shared-ui.js";
+import { nationalCityPoints } from "../js/data/national-cities.js";
 import { defaultPoint, pointsForPrefecture, tableStations } from "../js/data/observation-points.js";
 import { PREFECTURES, SIGNAGE_AREAS, canonicalPrefecture, getPrefecture, prefectureFromAmedasId, regionOf } from "../js/data/prefectures.js";
 import { windDirectionInfo } from "../js/services/amedas.js";
@@ -34,6 +35,9 @@ assert.equal(SIGNAGE_AREAS.length * CONTENTS.length, 144);
 assert.equal(getPrefecture("japan").slug, "japan");
 assert.equal(canonicalPrefecture("national"), "japan");
 assert.equal(pointsForPrefecture("japan", "amedas_temp").length, 47);
+const nationalCities = nationalCityPoints("amedas_temp");
+assert.equal(nationalCities.length, 11);
+assert.deepEqual(nationalCities.map((p) => p.name), ["札幌", "仙台", "新潟", "金沢", "東京", "名古屋", "大阪", "広島", "高知", "福岡", "那覇"]);
 assert.equal(defaultPoint("japan", "amedas_temp").prefName, "北海道");
 
 const tokyo = defaultPoint("tokyo");

@@ -1,8 +1,9 @@
 import { renderPrecipitation } from "./contents/precipitation.js";
-import { mapLabelFor, mapMarkerRows } from "./contents/shared-ui.js";
+import { mapMarkerRows } from "./contents/shared-ui.js";
 import { renderTemperature } from "./contents/temperature.js";
 import { renderWind } from "./contents/wind.js";
 import { getContent } from "./data/contents.js";
+import { NATIONAL_CITIES, nationalCityPoint, nationalCityPoints } from "./data/national-cities.js";
 import { defaultPoint, getPoint, tableStations } from "./data/observation-points.js";
 import { getPrefecture, isJapan, regionOf } from "./data/prefectures.js";
 import { createMap, MAP_ATTRIBUTION } from "./map/map-engine.js";
@@ -35,6 +36,7 @@ function screenHtml() {
         <div class="map-stage">
           <div class="cycle-bar" aria-hidden="true"><i></i></div>
           <div class="map-canvas"></div>
+          <div class="nation-cards" hidden></div>
           <div class="okinawa-dock" hidden></div>
         </div>
         <aside class="info-panel"></aside>
@@ -56,6 +58,7 @@ export function buildScreen(root) {
     panel: screen.querySelector(".info-panel"),
     mapCanvas: screen.querySelector(".map-canvas"),
     cycleBar: screen.querySelector(".cycle-bar > i"),
+    nationCards: screen.querySelector(".nation-cards"),
     okinawaDock: screen.querySelector(".okinawa-dock"),
     attr: screen.querySelector(".map-attribution")
   };
@@ -119,6 +122,7 @@ function collectEls(root) {
       panel: root.querySelector(".info-panel"),
       mapCanvas: root.querySelector(".map-canvas"),
       cycleBar: root.querySelector(".cycle-bar > i"),
+      nationCards: root.querySelector(".nation-cards"),
       okinawaDock: root.querySelector(".okinawa-dock"),
       attr: root.querySelector(".map-attribution")
     };
@@ -128,8 +132,69 @@ function collectEls(root) {
 
 function pointCaption(national, station) {
   if (!station) return "";
-  if (national) return `${station.prefName || ""} ${station.name}`.trim();
+  if (national) {
+    const city = station.prefName || "";
+    if (!city || city === station.name) return station.name;
+    return `${city} ${station.name}`;
+  }
   return `観測地点 ${station.name}`;
+}
+
+function cardLines(contentId, row) {
+  if (!row) return ["観測データなし"];
+  const obs = row.obs || {};
+  if (contentId === "amedas_temp") {
+    return [obs.temp == null ? "観測データなし" : Number(obs.temp).toFixed(1)];
+  }
+  if (contentId === "amedas_precip") {
+    const hour = obs.precipitation1h;
+    const day = obs.precipitation24h;
+    return [
+      hour == null ? "—" : Number(hour).toFixed(1),
+      day == null ? "—" : Number(day).toFixed(1)
+    ];
+  }
+  const wind = windDirectionInfo(obs.windDirection);
+  return [
+    wind.calm ? "静穏" : (wind.label || "—"),
+    obs.wind == null ? "—" : Number(obs.wind).toFixed(1)
+  ];
+}
+
+function nationLegend(contentId) {
+  if (contentId === "amedas_precip") {
+    return `<aside class="nation-legend"><em>降水量</em><span>1時間</span><span>24時間</span></aside>`;
+  }
+  if (contentId === "amedas_wind") {
+    return `<aside class="nation-legend"><em>風</em><span>風向</span><span>風速</span></aside>`;
+  }
+  return "";
+}
+
+function applyNationCards(els, data, contentId, selectedId) {
+  if (!els.nationCards) return;
+  els.nationCards.hidden = false;
+  const rows = data.stations || [];
+  const cards = NATIONAL_CITIES.map((city) => {
+    const point = nationalCityPoint(city, contentId);
+    const row = rows.find((item) => item.station.id === point?.id)
+      || rows.find((item) => item.station.prefecture === city.prefecture);
+    const selected = row?.station.id === selectedId;
+    return `<div class="nation-card ${selected ? "is-selected" : ""}" style="left:${city.x}%;top:${city.y}%;">
+      <span class="nation-card-name">${city.name}</span>
+      ${cardLines(contentId, row).map((line) => `<strong class="nation-card-value">${line}</strong>`).join("")}
+    </div>`;
+  }).join("");
+  els.nationCards.innerHTML = `${cards}<div class="okinawa-inset" aria-hidden="true"><i></i></div>${nationLegend(contentId)}`;
+}
+
+function uniquePoints(list) {
+  const seen = new Set();
+  return list.filter((item) => {
+    if (!item?.id || seen.has(item.id)) return false;
+    seen.add(item.id);
+    return true;
+  });
 }
 
 export async function mountSignage(root, options = {}) {
@@ -172,12 +237,13 @@ export async function mountSignage(root, options = {}) {
     cleanups.push(() => ro.disconnect());
   }
 
-  const mapLimit = national ? 47 : 28;
-  const tableSet = tableStations(prefecture.slug, point, content.id, mapLimit);
-  const nearby = tableSet.points;
+  const cityPoints = national ? nationalCityPoints(content.id) : [];
+  const tableSet = tableStations(prefecture.slug, point, content.id, national ? 47 : 28);
+  const nearby = national ? uniquePoints([...tableSet.points, ...cityPoints]) : tableSet.points;
+  const cycleList = national ? cityPoints : nearby;
   let latest = null;
   let mapApi = null;
-  let focusIndex = Math.max(0, nearby.findIndex((item) => item.id === point.id));
+  let focusIndex = Math.max(0, cycleList.findIndex((item) => item.id === point.id));
   const render = RENDERERS[content.id] || renderTemperature;
 
   async function ensureMap() {
@@ -193,10 +259,11 @@ export async function mountSignage(root, options = {}) {
 
   function paint(animate) {
     if (!latest) return;
-    const row = latest.stations?.[focusIndex] || latest.stations?.[0];
+    const focusPoint = cycleList[focusIndex] || cycleList[0];
+    const row = (latest.stations || []).find((item) => item.station.id === focusPoint?.id) || latest.stations?.[0];
     if (!row) return;
     focusBundle(latest, row.station.id);
-    els.point.textContent = pointCaption(national, row.station);
+    els.point.textContent = pointCaption(national, { ...row.station, prefName: focusPoint?.prefName || row.station.prefName });
     if (animate) {
       els.panel.classList.remove("is-swap");
       void els.panel.offsetWidth;
@@ -207,20 +274,19 @@ export async function mountSignage(root, options = {}) {
       if (national) {
         const focus = getPrefecture(row.station.prefecture || row.station.prefSlug);
         mapApi.setFocusPref(focus.id);
-      }
-      const markers = mapMarkerRows(content.id, latest, { national }).filter((item) => {
-        if (!national) return true;
-        return item.station.prefecture !== "okinawa" && item.station.prefSlug !== "okinawa";
-      });
-      mapApi.setStations(markers, { showLabels: common.showMapLabels !== false });
-    }
-    if (els.okinawaDock) {
-      const oki = (latest.stations || []).find((item) => item.station.prefecture === "okinawa" || item.station.prefSlug === "okinawa");
-      els.okinawaDock.hidden = !national || !oki;
-      if (national && oki) {
-        const wind = windDirectionInfo(oki.obs.windDirection);
-        els.okinawaDock.classList.toggle("is-selected", !!oki.selected);
-        els.okinawaDock.innerHTML = `<em>沖縄県</em><strong>${mapLabelFor(content.id, oki.obs, wind) || "観測データなし"}</strong>`;
+        const cityIds = new Set(cityPoints.map((item) => item.id));
+        mapApi.setStations(
+          mapMarkerRows(content.id, latest, { national })
+            .filter((item) => cityIds.has(item.station.id))
+            .map((item) => ({ ...item, label: "", showName: false }))
+        );
+        applyNationCards(els, latest, content.id, row.station.id);
+        if (els.okinawaDock) els.okinawaDock.hidden = true;
+      } else {
+        if (els.nationCards) els.nationCards.hidden = true;
+        mapApi.setStations(mapMarkerRows(content.id, latest, { national }), {
+          showLabels: common.showMapLabels !== false
+        });
       }
     }
     restartCycleBar(els);
@@ -247,8 +313,8 @@ export async function mountSignage(root, options = {}) {
       };
     }
     latest = data;
-    if (latest.stations?.length) {
-      focusIndex = Math.min(focusIndex, latest.stations.length - 1);
+    if (cycleList.length) {
+      focusIndex = Math.min(Math.max(0, focusIndex), cycleList.length - 1);
     }
     try {
       await ensureMap();
@@ -265,8 +331,8 @@ export async function mountSignage(root, options = {}) {
   const data = await refresh();
 
   const cycleTimer = window.setInterval(() => {
-    if (document.hidden || !latest?.stations?.length) return;
-    focusIndex = (focusIndex + 1) % latest.stations.length;
+    if (document.hidden || !cycleList.length) return;
+    focusIndex = (focusIndex + 1) % cycleList.length;
     paint(true);
   }, CYCLE_MS);
   cleanups.push(() => window.clearInterval(cycleTimer));

@@ -3,8 +3,25 @@
  * 親要素の CSS transform で地図を拡大しない。
  */
 
+import { PREFECTURES } from "../data/prefectures.js";
+
 const PREF_GEOJSON = new URL("../../data/japan-prefectures.geojson", import.meta.url).href;
 const SEA = "#6e9bb8";
+const NATIONAL_SEA = "#cfe8f8";
+
+const REGION_FILL = {
+  hokkaido: "#6ec4ea",
+  tohoku: "#f3d266",
+  kanto: "#8fd07c",
+  hokuriku: "#f3b15c",
+  koshin: "#f3b15c",
+  tokai: "#f3b15c",
+  kinki: "#f3b15c",
+  chugoku: "#f3b15c",
+  shikoku: "#f3d266",
+  kyushu: "#e7a8d0",
+  okinawa: "#c5d4e0"
+};
 
 let leafletPromise = null;
 
@@ -49,8 +66,17 @@ function featurePrefId(feature) {
   return String(feature?.properties?.id || "").padStart(2, "0");
 }
 
-function fillStyle(feature, currentId) {
-  const focus = featurePrefId(feature) === currentId;
+function fillStyle(feature, currentId, national = false) {
+  const id = featurePrefId(feature);
+  const focus = id === currentId;
+  if (national) {
+    const pref = PREFECTURES.find((item) => item.id === id);
+    return {
+      stroke: false,
+      fillColor: REGION_FILL[pref?.region] || "#d7dde3",
+      fillOpacity: focus ? 1 : 0.9
+    };
+  }
   return {
     stroke: false,
     fillColor: focus ? "#eceeef" : "#c4c8cd",
@@ -58,8 +84,18 @@ function fillStyle(feature, currentId) {
   };
 }
 
-function strokeStyle(feature, currentId) {
+function strokeStyle(feature, currentId, national = false) {
   const focus = featurePrefId(feature) === currentId;
+  if (national) {
+    return {
+      fill: false,
+      color: focus ? "#1f4f7a" : "#ffffff",
+      weight: focus ? 2.6 : 1.1,
+      opacity: 1,
+      lineJoin: "round",
+      lineCap: "round"
+    };
+  }
   return {
     fill: false,
     color: focus ? "#3d424a" : "#7a8088",
@@ -120,7 +156,12 @@ function applyPrefView(map, L, pref, point, mapMode) {
   if (pref?.national || pref?.slug === "japan") {
     const bounds = prefLatLngBounds(L, pref);
     if (bounds) {
-      map.fitBounds(bounds, { padding: [12, 12], maxZoom: 6.3, animate: false });
+      map.fitBounds(bounds, {
+        paddingTopLeft: [150, 56],
+        paddingBottomRight: [86, 72],
+        maxZoom: 5.85,
+        animate: false
+      });
       return;
     }
     map.setView([pref.centerLatitude, pref.centerLongitude], pref.defaultZoom || 5.25, { animate: false });
@@ -193,7 +234,7 @@ export async function createMap(container, { prefecture, point, interactive = fa
     zoomAnimation: false,
     markerZoomAnimation: false
   });
-  map.getContainer().style.background = SEA;
+  map.getContainer().style.background = prefecture?.national ? NATIONAL_SEA : SEA;
   map.createPane("prefFillPane");
   map.getPane("prefFillPane").style.zIndex = 350;
   map.createPane("prefStrokePane");
@@ -203,10 +244,11 @@ export async function createMap(container, { prefecture, point, interactive = fa
   let fillLayer = null;
   let strokeLayer = null;
   const paintPrefs = () => {
-    const currentId = focusPrefId || (currentPref?.national ? "" : currentPref?.id);
-    if (fillLayer) fillLayer.setStyle((feature) => fillStyle(feature, currentId));
+    const national = !!(currentPref?.national || currentPref?.slug === "japan");
+    const currentId = focusPrefId || (national ? "" : currentPref?.id);
+    if (fillLayer) fillLayer.setStyle((feature) => fillStyle(feature, currentId, national));
     if (strokeLayer) {
-      strokeLayer.setStyle((feature) => strokeStyle(feature, currentId));
+      strokeLayer.setStyle((feature) => strokeStyle(feature, currentId, national));
       strokeLayer.eachLayer((layer) => {
         if (featurePrefId(layer.feature) === currentId) layer.bringToFront();
       });
@@ -216,7 +258,7 @@ export async function createMap(container, { prefecture, point, interactive = fa
     fillLayer = L.geoJSON(prefGeo, {
       pane: "prefFillPane",
       interactive: false,
-      style: (feature) => fillStyle(feature, prefecture.id)
+      style: (feature) => fillStyle(feature, prefecture.id, !!prefecture?.national)
     }).addTo(map);
     strokeLayer = L.geoJSON(prefGeo, {
       pane: "prefStrokePane",
@@ -258,7 +300,7 @@ export async function createMap(container, { prefecture, point, interactive = fa
         const selected = !!row.selected;
         const label = showLabels ? escapeHtml(row.label || "") : "";
         const name = escapeHtml(row.name || station.prefName || station.name || "");
-        const showName = row.showName || selected;
+        const showName = Object.hasOwn(row, "showName") ? !!row.showName : selected;
         const html = `
           <div class="amedas-pin ${selected ? "is-selected" : ""} ${row.kind || ""}">
             ${label ? `<strong class="amedas-box">${label}</strong>` : ""}

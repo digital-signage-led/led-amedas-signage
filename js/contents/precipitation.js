@@ -21,7 +21,7 @@ export function renderPrecipitation(ctx, data) {
         { selected: false, cells: ["24時間", unitCell(obs.precipitation24h)] }
       ]
     )}
-    ${rangeBlock(ext, formatMm, unit, { high: "県内最多（24時間）", low: "" })}
+    ${rangeBlock(ext, formatMm, unit, { high: ctx.prefecture?.national ? "全国最多（24時間）" : "県内最多（24時間）", low: "" })}
     ${timesBlock({
       dataUpdatedAt: data.reportAt,
       displayUpdatedAt: data.fetchedAt,

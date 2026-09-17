@@ -244,6 +244,9 @@ html.is-boot #boot-status { display: flex; }
   font-family: inherit;
   background: #6e9bb8 !important;
 }
+.led-screen.is-national .leaflet-container {
+  background: #cfe8f8 !important;
+}
 .leaflet-tile,
 .leaflet-container img.leaflet-tile {
   max-width: none !important;
@@ -711,6 +714,121 @@ html.is-boot #boot-status { display: flex; }
 .led-screen.is-national .amedas-pin strong { font-size: 15px; padding: 2px 6px; }
 .led-screen.is-national .amedas-pin em { font-size: 12px; }
 .led-screen.is-national .amedas-pin.is-selected strong { font-size: 20px; }
+
+.led-screen.is-national .map-stage,
+.led-screen.is-national .map-canvas,
+.led-screen.is-national .map-canvas .leaflet-container {
+  background: #cfe8f8;
+}
+
+.nation-cards {
+  position: absolute;
+  inset: 0;
+  z-index: 480;
+  pointer-events: none;
+}
+
+.nation-card {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  min-width: 128px;
+  padding: 7px 14px 8px 16px;
+  background: #fff;
+  border-radius: 10px;
+  box-shadow: 0 4px 16px rgba(15, 45, 90, 0.16);
+  text-align: center;
+  color: #0a2f7a;
+  border-left: 6px solid #3d7ee8;
+}
+
+.nation-card-value + .nation-card-value {
+  font-size: 30px;
+  margin-top: 0;
+}
+
+.okinawa-inset {
+  position: absolute;
+  left: 22%;
+  top: 22%;
+  width: 86px;
+  height: 86px;
+  transform: translate(-50%, -50%);
+  background: #fff;
+  border-radius: 8px;
+  box-shadow: 0 4px 16px rgba(15, 45, 90, 0.14);
+}
+
+.okinawa-inset i {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 28px;
+  height: 18px;
+  transform: translate(-50%, -50%) rotate(-18deg);
+  background: #c5d4e0;
+  border-radius: 40% 55% 45% 60%;
+  box-shadow: 10px 6px 0 -4px #c5d4e0;
+}
+
+.okinawa-inset i::after {
+  content: "";
+  position: absolute;
+  left: 16px;
+  top: 6px;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #e23b2e;
+  border: 2px solid #0a2f7a;
+}
+
+.nation-legend {
+  position: absolute;
+  right: 18px;
+  bottom: 18px;
+  min-width: 118px;
+  padding: 8px 12px 10px;
+  background: #fff;
+  border-radius: 10px;
+  box-shadow: 0 4px 16px rgba(15, 45, 90, 0.14);
+  color: #0a2f7a;
+}
+
+.nation-legend em {
+  display: block;
+  font-style: normal;
+  font-size: 18px;
+  font-weight: 900;
+  margin-bottom: 4px;
+}
+
+.nation-legend span {
+  display: block;
+  font-size: 20px;
+  font-weight: 800;
+  line-height: 1.25;
+}
+
+.nation-card-name {
+  display: block;
+  font-size: 22px;
+  font-weight: 900;
+  letter-spacing: 0.04em;
+}
+
+.nation-card-value {
+  display: block;
+  margin-top: 2px;
+  font-size: 34px;
+  font-weight: 900;
+  line-height: 1.05;
+  font-variant-numeric: tabular-nums;
+}
+
+.nation-card.is-selected {
+  outline: 3px solid #1f6feb;
+  background: #eef5ff;
+}
 .led-screen.is-national[data-content="amedas_temp"] .amedas-pin strong {
   font-size: 22px;
   padding: 4px 9px;

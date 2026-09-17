@@ -40,7 +40,7 @@ export function renderWind(ctx, data) {
         <div class="obs-value-label">風速</div>
       </div>
     </div>
-    ${rangeBlock(ext, formatWindMs, unit, { high: "県内最強", low: "" })}
+    ${rangeBlock(ext, formatWindMs, unit, { high: ctx.prefecture?.national ? "全国最強" : "県内最強", low: "" })}
     ${timesBlock({
       dataUpdatedAt: data.reportAt,
       displayUpdatedAt: data.fetchedAt,
